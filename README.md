@@ -149,9 +149,9 @@ dsh plugin --profile web add ./dsh-theme-songgrid-<version>.tgz
 
 - **安装闸放宽。** 0.4.0-alpha.1 仍只认 `engines.dsh`；旧上界 `<0.4.0-0` 会被直接拒装（`Plugin dsh-theme-songgrid@0.2.0 is incompatible with dsh 0.4.0-alpha.1 ...`）。现改为 `>=0.2.0-rc.2 <0.5.0-0`，`optional` peer 同步加上 `^0.4.0-alpha.1`。
 - **客户端接口没变。** `ctx.configForms.get`、`ctx.theme.overrideTokens/getTheme/setTheme`、`settings.general.item` 槽与 `defineStore` 在 0.4.0-alpha.1 上形状一致，主题运行时无需改动；0.4 还需要补的是调色板覆盖面，见下条。
-- **0.4 别名补齐（0.2.2）。** DSH 0.4 主题 CSS 声明了 163 个 `--dsw-alias-*` / `--dsw-specific-*` token，此前仍有 9 个别名表面未显式覆盖。现在全部由既有宣纸/夜墨调色板派生（`brand-primary-new…` → 天青，settings-card → layer-2 / border-l4，turn-trigger → code-block / hover，tooltip-key → tooltip-bg 混白 18%），并由 `tests/contract.mjs` 锁住。
-- **双语主题行（0.2.2）。** 设置行注册 `dsh-theme-songgrid` locale 字典（`zh` / `en`）并走宿主注入的 `t`；英文界面显示 `Theme / Light / Dark / System / Songgrid · Xuanzhi / Songgrid · Yemo`，其他语言回退英文，中文文案保持原样。
-- **轻量体验打磨（0.2.3）。** 插件页导航与详情面板加纸面/墨面薄罩（宣纸下灰字对比度实测由约 2.8:1 提升到约 4.8:1）；主题选择行固定两列铺满，820px 窄窗不再截断；radiogroup 支持方向键/Home/End 且装饰色块对读屏隐藏；新增只动画 `opacity` 的 `body::after` 月光/晨光呼吸（无新增图片、脚本、依赖或 DOM），`prefers-reduced-motion` 下自动静止。
+- **0.4 别名补齐。** DSH 0.4 主题 CSS 声明了 163 个 `--dsw-alias-*` / `--dsw-specific-*` token，此前仍有 9 个别名表面未显式覆盖。现在全部由既有宣纸/夜墨调色板派生（`brand-primary-new…` → 天青，settings-card → layer-2 / border-l4，turn-trigger → code-block / hover，tooltip-key → tooltip-bg 混白 18%），并由 `tests/contract.mjs` 锁住。
+- **双语主题行。** 设置行注册 `dsh-theme-songgrid` locale 字典（`zh` / `en`）并走宿主注入的 `t`；英文界面显示 `Theme / Light / Dark / System / Songgrid · Xuanzhi / Songgrid · Yemo`，其他语言回退英文，中文文案保持原样。
+- **轻量体验打磨。** 插件页导航与详情面板加纸面/墨面薄罩（宣纸下灰字对比度实测由约 2.8:1 提升到约 4.8:1）；主题选择行固定两列铺满，820px 窄窗不再截断；radiogroup 支持方向键/Home/End 且装饰色块对读屏隐藏；新增只动画 `opacity` 的 `body::after` 月光/晨光呼吸（无新增图片、脚本、依赖或 DOM），`prefers-reduced-motion` 下自动静止。
 - **UI 冒烟对齐实际实现。** 断言改读 `body::before` 的 `background-image`（不再读 `_frame`），并在设置页真实点击「宋律·夜墨 / 宋律·宣纸 / 浅色」，同时覆盖氛围光、键盘方向键切换与撤层无残留。0.4.0-alpha.1 上 23 项全部通过。
 
 ## 开发

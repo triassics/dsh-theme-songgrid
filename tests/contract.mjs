@@ -284,8 +284,8 @@ section("7 双语主题行（宿主 locale 服务）");
 check("选择器不再写死中文标签", !/label: "浅色"|label: "深色"|label: "跟随系统"|children: "主题"/.test(CLIENT));
 }
 
-// ---- 8. 轻量体验打磨（0.2.3）---------------------------------------------
-section("8 轻量体验打磨（0.2.3）");
+// ---- 8. 轻量体验打磨 -----------------------------------------------------
+section("8 轻量体验打磨");
 {
 	check("主题变体网格固定两列铺满（不再 auto-fill 留空列挤省略号）",
 		/\.songgrid-themeList\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(CLIENT));
