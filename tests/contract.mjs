@@ -281,7 +281,40 @@ section("7 双语主题行（宿主 locale 服务）");
 	check("中文文案保持原样、英文已提供",
 		/"theme\.xuanzhi": "宋律·宣纸"/.test(CLIENT) && /"theme\.yemo": "宋律·夜墨"/.test(CLIENT)
 		&& /"theme\.xuanzhi": "Songgrid · Xuanzhi"/.test(CLIENT) && /"theme\.yemo": "Songgrid · Yemo"/.test(CLIENT));
-	check("选择器不再写死中文标签", !/label: "浅色"|label: "深色"|label: "跟随系统"|children: "主题"/.test(CLIENT));
+check("选择器不再写死中文标签", !/label: "浅色"|label: "深色"|label: "跟随系统"|children: "主题"/.test(CLIENT));
+}
+
+// ---- 8. 轻量体验打磨（0.2.3）---------------------------------------------
+section("8 轻量体验打磨（0.2.3）");
+{
+	check("主题变体网格固定两列铺满（不再 auto-fill 留空列挤省略号）",
+		/\.songgrid-themeList\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(CLIENT));
+	check("主题行支持方向键/Home/End 并移动焦点",
+		/handleKeyDown/.test(CLIENT)
+		&& /ArrowRight/.test(CLIENT) && /ArrowLeft/.test(CLIENT)
+		&& /"Home"/.test(CLIENT) && /"End"/.test(CLIENT) && /radios\[next\]\.focus\(\)/.test(CLIENT));
+	check("radiogroup 有可读名称、装饰色块对读屏隐藏",
+		/role:\s*"radiogroup",\s*"aria-label":\s*t\("theme\.title"\)/.test(CLIENT)
+		&& /"aria-hidden": true/.test(CLIENT));
+	check("插件导航在宣纸/夜墨下都有可读薄罩",
+		/\[class\*="_navigationShell"\]\s*\{\s*background-color:\s*rgba\(247,\s*245,\s*239,\s*0\.86\)\s*!important/.test(CLIENT)
+		&& /body\[data-ds-dark-theme\] \[class\*="_navigationShell"\]\s*\{\s*background-color:\s*rgba\(16,\s*21,\s*26,\s*0\.62\)\s*!important/.test(CLIENT));
+	check("插件详情在宣纸/夜墨下都有可读薄罩",
+		/\[class\*="_detailPane"\]\s*\{\s*background-color:\s*rgba\(247,\s*245,\s*239,\s*0\.84\)\s*!important/.test(CLIENT)
+		&& /body\[data-ds-dark-theme\] \[class\*="_detailPane"\]\s*\{\s*background-color:\s*rgba\(14,\s*19,\s*24,\s*0\.46\)\s*!important/.test(CLIENT));
+	const ambient = /html\[data-songgrid-theme="on"\] body::after \{[\s\S]*?\n\}/.exec(CLIENT)?.[0] ?? "";
+	check("轻量氛围光用固定定位的 body::after 渐变（无内部 url、无新 DOM）",
+		ambient !== "" && /position:\s*fixed/.test(ambient) && /pointer-events:\s*none/.test(ambient)
+		&& !ambient.includes("url(")
+		&& /body:not\(\[data-ds-dark-theme\]\)::after/.test(CLIENT)
+		&& /body\[data-ds-dark-theme\]::after/.test(CLIENT));
+	check("氛围光只动画 opacity（合成器友好）",
+		/@keyframes sg-ambient \{\s*from \{ opacity: [\d.]+; \}\s*to \{ opacity: [\d.]+; \}\s*\}/.test(CLIENT)
+		&& /animation: sg-ambient[^;]*infinite alternate;/.test(ambient));
+	check("prefers-reduced-motion 同时关掉氛围光和主题行过渡",
+		(CLIENT.match(/@media \(prefers-reduced-motion: reduce\)/g) ?? []).length >= 2
+		&& /body::after \{ animation: none; opacity: 0\.85; \}/.test(CLIENT)
+		&& /\.songgrid-themeCube,\.songgrid-themeItem,\.songgrid-tick\{transition:none\}/.test(CLIENT));
 }
 
 console.log(failures === 0 ? `\ntheme contract: 全部通过（${checks} 项）` : `\ntheme contract: ${failures}/${checks} 项失败`);

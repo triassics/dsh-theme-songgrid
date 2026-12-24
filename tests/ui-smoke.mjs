@@ -145,12 +145,15 @@ async function readFacts(page) {
 		const frame = document.querySelector('[class*="_frame"]');
 		const sidebar = document.querySelector('[class*="_sidebarCol"]');
 		const before = getComputedStyle(document.body, "::before");
+		const after = getComputedStyle(document.body, "::after");
 		const cs = sidebar === null ? null : getComputedStyle(sidebar);
 		return {
 			layer: document.documentElement.dataset.songgridTheme ?? null,
 			dark: document.body.hasAttribute("data-ds-dark-theme"),
 			beforeContent: before.content,
 			beforeBg: before.backgroundImage,
+			afterContent: after.content,
+			afterAnim: after.animationName,
 			frameBg: frame === null ? null : getComputedStyle(frame).backgroundImage,
 			sidebarFill: cs === null ? null : cs.getPropertyValue("--dsw-specific-sidebar-fill").trim(),
 			markdownFont: getComputedStyle(document.body).getPropertyValue("--dsw-font-markdown-base-font-family").trim(),
@@ -202,6 +205,7 @@ try {
 	check("开关挂上（html[data-songgrid-theme=on]）", r.layer === "on", String(r.layer));
 	check("明暗方案切到深色", r.dark === true);
 	check("山水背景已注入 body::before", r.beforeContent !== "none" && typeof r.beforeBg === "string" && r.beforeBg !== "none");
+	check("夜墨氛围光已启用（body::after 缓慢呼吸）", r.afterContent !== "none" && r.afterAnim === "sg-ambient", `${r.afterContent} / ${r.afterAnim}`);
 	check("深色方案 → 注入 ink-night（远山孤舟明月）",
 		typeof r.beforeBg === "string" && r.beforeBg.includes(INK_NIGHT.slice(0, 120)));
 	check(`深色 → 侧栏半透明 ≤0.65（fill=${r.sidebarFill}）`, alphaOf(r.sidebarFill) <= 0.65,
@@ -222,9 +226,29 @@ try {
 	check("明暗方案切到浅色", r.dark === false);
 	check("浅色方案 → 注入 celadon（青绿山水）",
 		r.beforeContent !== "none" && typeof r.beforeBg === "string" && r.beforeBg.includes(CELADON.slice(0, 120)));
+	check("宣纸氛围光已启用（body::after 缓慢呼吸）", r.afterContent !== "none" && r.afterAnim === "sg-ambient", `${r.afterContent} / ${r.afterAnim}`);
 	check(`浅色 → 侧栏半透明 ≤0.70（fill=${r.sidebarFill}）`, alphaOf(r.sidebarFill) <= 0.70);
 	check("记住了宣纸", r.selection === "song-grid-xuanzhi", String(r.selection));
 	check("正文字体走宋体（--dsw-font-markdown-base-font-family）", r.markdownFont.includes("Noto Serif SC"), r.markdownFont.slice(0, 80));
+
+	// 键盘可访问性：radiogroup 内方向键切换并让焦点跟随选中项（不依赖界面语言）。
+	await dismissOverlays(page);
+	await openSettings(page);
+	await page.locator(".songgrid-themeItem.songgrid-selected").focus();
+	await page.keyboard.press("ArrowRight");
+	await page.waitForFunction(() =>
+		document.documentElement.dataset.songgridTheme === "on" && document.body.hasAttribute("data-ds-dark-theme"), null, { timeout: 8000 });
+	const arrowOk = await page.evaluate(() => {
+		const active = document.activeElement;
+		const selected = document.querySelector(".songgrid-themeItem.songgrid-selected");
+		return active !== null && active === selected && active.getAttribute("aria-checked") === "true";
+	});
+	check("键盘 → 切到夜墨且焦点跟随选中项", arrowOk, String(arrowOk));
+	await page.keyboard.press("ArrowLeft");
+	await page.waitForFunction(() =>
+		document.documentElement.dataset.songgridTheme === "on" && !document.body.hasAttribute("data-ds-dark-theme"), null, { timeout: 8000 });
+	await page.waitForTimeout(600);
+	await closeSettings(page);
 
 	r = await reloadAndSettle(page, () =>
 		document.documentElement.dataset.songgridTheme === "on" && !document.body.hasAttribute("data-ds-dark-theme"));
@@ -237,6 +261,7 @@ try {
 	r = await choose(page, "light", () => document.documentElement.dataset.songgridTheme === undefined);
 	check("开关已撤（data-songgrid-theme 删除）", r.layer === null, String(r.layer));
 	check("背景层消失（body::before none）", r.beforeContent === "none" || r.beforeBg === "none", `${r.beforeContent} / ${String(r.beforeBg).slice(0, 40)}`);
+	check("氛围光也撤回（body::after none）", r.afterContent === "none", String(r.afterContent));
 	check("正文字体回宿主默认", !r.markdownFont.includes("Noto Serif SC"), r.markdownFont.slice(0, 80));
 	check("本地选择回到 system 哨兵", r.selection === "system", String(r.selection));
 
