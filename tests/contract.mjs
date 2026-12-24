@@ -308,9 +308,17 @@ section("8 轻量体验打磨");
 		&& !ambient.includes("url(")
 		&& /body:not\(\[data-ds-dark-theme\]\)::after/.test(CLIENT)
 		&& /body\[data-ds-dark-theme\]::after/.test(CLIENT));
-	check("氛围光只动画 opacity（合成器友好）",
-		/@keyframes sg-ambient \{\s*from \{ opacity: [\d.]+; \}\s*to \{ opacity: [\d.]+; \}\s*\}/.test(CLIENT)
-		&& /animation: sg-ambient[^;]*infinite alternate;/.test(ambient));
+	const ambientKf = /@keyframes sg-ambient \{([\s\S]*?)\n\}/.exec(CLIENT)?.[1] ?? "";
+	const ambientOpacities = [...ambientKf.matchAll(/opacity:\s*([\d.]+)/g)].map((m) => Number(m[1]));
+	const ambientSeconds = Number(/animation: sg-ambient\s+([\d.]+)s\b/.exec(ambient)?.[1]);
+	check("氛围光只动画 opacity，7–8 秒一次呼吸、透明度 0.18↔1（可感知且不抢注意力）",
+		ambientKf !== "" && !/transform|background|filter|width|height/.test(ambientKf)
+		&& ambientSeconds >= 7 && ambientSeconds <= 8
+		&& ambientOpacities.length >= 2
+		&& Math.min(...ambientOpacities) >= 0.1 && Math.min(...ambientOpacities) <= 0.25
+		&& Math.max(...ambientOpacities) >= 0.95
+		&& /infinite;/.test(ambient) && !/alternate/.test(ambient),
+		`duration=${ambientSeconds}s opacities=${JSON.stringify(ambientOpacities)}`);
 	check("prefers-reduced-motion 同时关掉氛围光和主题行过渡",
 		(CLIENT.match(/@media \(prefers-reduced-motion: reduce\)/g) ?? []).length >= 2
 		&& /body::after \{ animation: none; opacity: 0\.85; \}/.test(CLIENT)

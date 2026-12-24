@@ -154,6 +154,7 @@ async function readFacts(page) {
 			beforeBg: before.backgroundImage,
 			afterContent: after.content,
 			afterAnim: after.animationName,
+			afterDur: after.animationDuration,
 			frameBg: frame === null ? null : getComputedStyle(frame).backgroundImage,
 			sidebarFill: cs === null ? null : cs.getPropertyValue("--dsw-specific-sidebar-fill").trim(),
 			markdownFont: getComputedStyle(document.body).getPropertyValue("--dsw-font-markdown-base-font-family").trim(),
@@ -205,7 +206,7 @@ try {
 	check("开关挂上（html[data-songgrid-theme=on]）", r.layer === "on", String(r.layer));
 	check("明暗方案切到深色", r.dark === true);
 	check("山水背景已注入 body::before", r.beforeContent !== "none" && typeof r.beforeBg === "string" && r.beforeBg !== "none");
-	check("夜墨氛围光已启用（body::after 缓慢呼吸）", r.afterContent !== "none" && r.afterAnim === "sg-ambient", `${r.afterContent} / ${r.afterAnim}`);
+	check("夜墨氛围光已启用（body::after 7.5s 呼吸）", r.afterContent !== "none" && r.afterAnim === "sg-ambient" && r.afterDur === "7.5s", `${r.afterContent} / ${r.afterAnim} / ${r.afterDur}`);
 	check("深色方案 → 注入 ink-night（远山孤舟明月）",
 		typeof r.beforeBg === "string" && r.beforeBg.includes(INK_NIGHT.slice(0, 120)));
 	check(`深色 → 侧栏半透明 ≤0.65（fill=${r.sidebarFill}）`, alphaOf(r.sidebarFill) <= 0.65,
@@ -226,7 +227,7 @@ try {
 	check("明暗方案切到浅色", r.dark === false);
 	check("浅色方案 → 注入 celadon（青绿山水）",
 		r.beforeContent !== "none" && typeof r.beforeBg === "string" && r.beforeBg.includes(CELADON.slice(0, 120)));
-	check("宣纸氛围光已启用（body::after 缓慢呼吸）", r.afterContent !== "none" && r.afterAnim === "sg-ambient", `${r.afterContent} / ${r.afterAnim}`);
+	check("宣纸氛围光已启用（body::after 7.5s 呼吸）", r.afterContent !== "none" && r.afterAnim === "sg-ambient" && r.afterDur === "7.5s", `${r.afterContent} / ${r.afterAnim} / ${r.afterDur}`);
 	check(`浅色 → 侧栏半透明 ≤0.70（fill=${r.sidebarFill}）`, alphaOf(r.sidebarFill) <= 0.70);
 	check("记住了宣纸", r.selection === "song-grid-xuanzhi", String(r.selection));
 	check("正文字体走宋体（--dsw-font-markdown-base-font-family）", r.markdownFont.includes("Noto Serif SC"), r.markdownFont.slice(0, 80));
