@@ -148,7 +148,9 @@ Two more lessons about visibility:
 ### Porting notes (0.3 → 0.4)
 
 - **Widened install gate.** 0.4.0-alpha.1 still decides from `engines.dsh` alone; the old `<0.4.0-0` cap refused installation (`Plugin dsh-theme-songgrid@0.2.0 is incompatible with dsh 0.4.0-alpha.1 ...`). It is now `>=0.2.0-rc.2 <0.5.0-0`, and the `optional` peers also accept `^0.4.0-alpha.1`.
-- **Client APIs unchanged.** `ctx.configForms.get`, `ctx.theme.overrideTokens/getTheme/setTheme`, the `settings.general.item` slot and `defineStore` keep the same shapes on 0.4.0-alpha.1, so `lib/client.js` / `lib/index.js` need no code change; 0.4 adds no new real alias token beyond the set already covered for 0.3.
+- **Client APIs unchanged.** `ctx.configForms.get`, `ctx.theme.overrideTokens/getTheme/setTheme`, the `settings.general.item` slot and `defineStore` keep the same shapes on 0.4.0-alpha.1, so the theme runtime needed no change; what 0.4 still needed was full palette coverage, below.
+- **0.4 alias coverage completed (0.2.2).** DSH 0.4's theme CSS declares 163 `--dsw-alias-*` / `--dsw-specific-*` tokens; 9 alias surfaces were still uncovered. They now derive from the existing palettes (`brand-primary-new…` → celadon, settings-card → layer-2 / border-l4, turn-trigger → code-block / hover, tooltip-key → tooltip-bg mixed with 18% white) and are locked by `tests/contract.mjs`.
+- **Bilingual theme row (0.2.2).** The settings row registers a `dsh-theme-songgrid` locale dictionary (`zh` / `en`) and uses the host-injected `t` seat, so English UI shows `Theme / Light / Dark / System / Songgrid · Xuanzhi / Songgrid · Yemo`; other locales fall back to English. Chinese copy is unchanged.
 - **UI smoke aligned with the actual layer.** It reads the `body::before` `background-image` (no longer `_frame`) and clicks 「宋律·夜墨 / 宋律·宣纸 / 浅色」 in the settings page. All 19 checks pass on 0.4.0-alpha.1.
 
 ## Development

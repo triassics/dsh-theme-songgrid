@@ -159,11 +159,17 @@ async function readFacts(page) {
 	});
 }
 
-/** 点设置页主题行里的一个 radio，等状态落定后收起设置并返回渲染事实。 */
-async function choose(page, label, ready) {
+/** 点设置页主题行里的一个 radio，等状态落定后收起设置并返回渲染事实。
+ *  用稳定 class + 次序定位，不依赖界面语言（主题行现在有中英双语）。 */
+const TARGETS = {
+	yemo: [".songgrid-themeItem", 1],
+	xuanzhi: [".songgrid-themeItem", 0],
+	light: [".songgrid-themeCube", 0],
+};
+async function choose(page, key, ready) {
 	await dismissOverlays(page);
 	await openSettings(page);
-	await page.locator('[role="radio"]').filter({ hasText: label }).first().click();
+	await page.locator(TARGETS[key][0]).nth(TARGETS[key][1]).click();
 	await page.waitForFunction(ready, null, { timeout: 8000 });
 	await closeSettings(page);
 	await page.waitForTimeout(400);
@@ -173,6 +179,8 @@ async function choose(page, label, ready) {
 async function reloadAndSettle(page, ready) {
 	await page.reload({ waitUntil: "domcontentloaded" });
 	await waitForApp(page);
+	// 首次连接/刷新后的「开始使用」引导会延迟约 2 秒弹出，等它出现再关，避免竞态。
+	await page.waitForTimeout(2800);
 	await dismissOverlays(page);
 	await page.waitForFunction(ready, null, { timeout: 15000 }).catch(() => {});
 	await page.waitForTimeout(400);
@@ -184,11 +192,12 @@ try {
 	const res = await page.goto(URL_, { waitUntil: "domcontentloaded" });
 	check(`打开 GUI（HTTP ${res === null ? "?" : res.status()}）`, res !== null && res.status() < 400, URL_);
 	await waitForApp(page);
+	await page.waitForTimeout(2800);
 	await dismissOverlays(page);
 
 	// ---- 1. 宋律·夜墨（真点界面，切到深色方案） --------------------------------
 	section("1/2 宋律·夜墨");
-	let r = await choose(page, "宋律·夜墨", () =>
+	let r = await choose(page, "yemo", () =>
 		document.documentElement.dataset.songgridTheme === "on" && document.body.hasAttribute("data-ds-dark-theme"));
 	check("开关挂上（html[data-songgrid-theme=on]）", r.layer === "on", String(r.layer));
 	check("明暗方案切到深色", r.dark === true);
@@ -207,7 +216,7 @@ try {
 
 	// ---- 2. 宋律·宣纸（切到浅色方案） -----------------------------------------
 	section("2/2 宋律·宣纸");
-	r = await choose(page, "宋律·宣纸", () =>
+	r = await choose(page, "xuanzhi", () =>
 		document.documentElement.dataset.songgridTheme === "on" && !document.body.hasAttribute("data-ds-dark-theme"));
 	check("开关仍挂着", r.layer === "on", String(r.layer));
 	check("明暗方案切到浅色", r.dark === false);
@@ -225,14 +234,14 @@ try {
 
 	// ---- 3. 切回内置「浅色」：撤层后不留任何痕迹 -------------------------------
 	section("3 关掉宋律（点内置「浅色」）");
-	r = await choose(page, "浅色", () => document.documentElement.dataset.songgridTheme === undefined);
+	r = await choose(page, "light", () => document.documentElement.dataset.songgridTheme === undefined);
 	check("开关已撤（data-songgrid-theme 删除）", r.layer === null, String(r.layer));
 	check("背景层消失（body::before none）", r.beforeContent === "none" || r.beforeBg === "none", `${r.beforeContent} / ${String(r.beforeBg).slice(0, 40)}`);
 	check("正文字体回宿主默认", !r.markdownFont.includes("Noto Serif SC"), r.markdownFont.slice(0, 80));
 	check("本地选择回到 system 哨兵", r.selection === "system", String(r.selection));
 
 	section("4 截图存档");
-	await choose(page, "宋律·夜墨", () => document.documentElement.dataset.songgridTheme === "on");
+	await choose(page, "yemo", () => document.documentElement.dataset.songgridTheme === "on");
 	await page.waitForTimeout(300);
 	mkdirSync(dirname(SHOT), { recursive: true });
 	await page.screenshot({ path: SHOT });

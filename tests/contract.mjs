@@ -199,6 +199,32 @@ section("6 DSH 0.3 / 0.4（安装闸 + 别名层）");
 	for (const name of ALIAS_03) {
 		check(`两档都覆盖 ${name}`, LIGHT_REGION.includes(`"${name}"`) && DARK_REGION.includes(`"${name}"`));
 	}
+	// 0.4 仍在使用、但 0.3 时被漏掉的 9 个别名表面：通知/停靠栏/拖放区/更新提示/轨迹页会掉回宿主蓝。
+	const ALIAS_04 = [
+		"--dsw-alias-bg-mask-photo",
+		"--dsw-alias-brand-primary-new-colorprimary-new-color",
+		"--dsw-alias-illustration-inset",
+		"--dsw-alias-illustration-shadow",
+		"--dsw-alias-settings-card-fill",
+		"--dsw-alias-settings-card-stroke",
+		"--dsw-alias-tooltip-key-bg",
+		"--dsw-alias-turn-trigger-bg",
+		"--dsw-alias-turn-trigger-bg-hover"
+	];
+	for (const name of ALIAS_04) {
+		check(`两档都补齐 ${name}`, LIGHT_REGION.includes(`"${name}"`) && DARK_REGION.includes(`"${name}"`));
+	}
+	for (const [label, region, illustration] of [["宣纸(浅)", LIGHT_REGION, "surface"], ["夜墨(深)", DARK_REGION, "backing"]]) {
+		check(`${label}: brand-primary-new 跟随品牌天青`,
+			token(region, "--dsw-alias-brand-primary-new-colorprimary-new-color") === token(region, "--dsw-alias-brand-primary"));
+		check(`${label}: settings-card-fill 跟随 bg-layer-2`,
+			token(region, "--dsw-alias-settings-card-fill") === token(region, "--dsw-alias-bg-layer-2"));
+		check(`${label}: settings-card-stroke 跟随 border-l4`,
+			token(region, "--dsw-alias-settings-card-stroke") === token(region, "--dsw-alias-border-l4"));
+		check(`${label}: illustration inset/shadow 跟随 illustration-${illustration}`,
+			token(region, "--dsw-alias-illustration-inset") === token(region, `--dsw-alias-illustration-${illustration}`)
+			&& token(region, "--dsw-alias-illustration-shadow") === token(region, `--dsw-alias-illustration-${illustration}`));
+	}
 
 	// 覆盖了还不够：新表面的字要在**它自己的底**上读得清。
 	const PAIRS = [
@@ -228,6 +254,30 @@ section("6 DSH 0.3 / 0.4（安装闸 + 别名层）");
 				`${fgValue} / ${bgValue} → ${ratio < 0 ? "缺值" : ratio.toFixed(2) + ":1"}`);
 		}
 	}
+}
+
+// ---- 7. 双语主题行 -------------------------------------------------------
+section("7 双语主题行（宿主 locale 服务）");
+{
+	const dictStart = CLIENT.indexOf("const LOCALE_DICTS = {");
+	const dictEnd = CLIENT.indexOf("const BUILTINS = [", dictStart);
+	const dict = CLIENT.slice(dictStart, dictEnd);
+	const zh = dict.slice(dict.indexOf("zh: {"), dict.indexOf("en: {"));
+	const en = dict.slice(dict.indexOf("en: {"));
+	const keys = ["theme.title", "theme.light", "theme.dark", "theme.system", "theme.xuanzhi", "theme.yemo"];
+	check("注入宿主 locale 服务并注册字典",
+		/inject = \[[^\]]*"locale"[^\]]*\]/.test(CLIENT) && /ctx\.effect\(\(\) => ctx\.locale\.register\(LOCALE_NS, LOCALE_DICTS\)/.test(CLIENT));
+	for (const key of keys) {
+		const re = new RegExp('"' + key + '"\\s*:\\s*"[^"]+"');
+		check(`字典 zh/en 都有 ${key}`, re.test(zh) && re.test(en));
+	}
+	check("slot 注册声明 locale，组件通过 t() 取文案",
+		/locale:\s*LOCALE_NS/.test(CLIENT) && /function ThemePickerRow\(\{[^}]*\bt\b[^}]*\}\)/.test(CLIENT)
+		&& /t\("theme\.title"\)/.test(CLIENT) && /t\(THEME_LABEL_KEYS\[id\]\)/.test(CLIENT));
+	check("中文文案保持原样、英文已提供",
+		/"theme\.xuanzhi": "宋律·宣纸"/.test(CLIENT) && /"theme\.yemo": "宋律·夜墨"/.test(CLIENT)
+		&& /"theme\.xuanzhi": "Songgrid · Xuanzhi"/.test(CLIENT) && /"theme\.yemo": "Songgrid · Yemo"/.test(CLIENT));
+	check("选择器不再写死中文标签", !/label: "浅色"|label: "深色"|label: "跟随系统"|children: "主题"/.test(CLIENT));
 }
 
 console.log(failures === 0 ? `\ntheme contract: 全部通过（${checks} 项）` : `\ntheme contract: ${failures}/${checks} 项失败`);
