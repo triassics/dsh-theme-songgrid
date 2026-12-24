@@ -128,8 +128,12 @@ section("4 选择来源（本地优先，服务端兜底，失败不静默）");
 	// 用户记住的变体（实测：写入 xuanzhi 刷新后被写成 yemo，界面停在深色）。
 	check("theme/change 不回写变体记忆（防启动抢占）", !/writeLocal\(variant\)/.test(CLIENT));
 	check("恢复时只在「跟随系统」下才替官方偏好决定方案", /current\.preference === "system"/.test(CLIENT));
-	check("README(zh) 写清了入口要求", /localhost/.test(readFileSync(join(repo, "README.zh.md"), "utf8")));
-	check("README(en) 写清了入口要求", /localhost/.test(readFileSync(join(repo, "README.md"), "utf8")));
+	check("README(zh) 写清了入口要求", /localhost/.test(readFileSync(join(repo, "README.md"), "utf8")));
+	check("README(en) 写清了入口要求", /localhost/.test(readFileSync(join(repo, "README.en.md"), "utf8")));
+	check("根 README.md 默认中文并链向英文版",
+		readFileSync(join(repo, "README.md"), "utf8").includes("[English](README.en.md)"));
+	check("英文版仍保留并链回中文默认版",
+		readFileSync(join(repo, "README.en.md"), "utf8").includes("[中文](README.md)"));
 }
 
 // ---- 5. 资产齐全 ---------------------------------------------------------
