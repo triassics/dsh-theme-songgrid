@@ -50,7 +50,7 @@ jobs:
     env:
       # 钉住 dsh 版本：冒烟断言的是「这个宿主版本上的渲染事实」。
       # 想跟新版：改这一行（会同时暴露宿主漂移，配合 tests/contract.mjs 一起看）。
-      DSH_VERSION: 0.2.0-rc.2
+      DSH_VERSION: 0.4.0-alpha.1
       PROFILE: ci
       PORT: '3987'
       # 注意：DSH_HOME **不能**写在这里 —— runner 上下文在 job 级 env 里非法，

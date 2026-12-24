@@ -4,11 +4,11 @@
 
 [中文](README.zh.md) ｜ **English**
 
-[![CI](https://github.com/yefengliu1/dsh-theme-songgrid/actions/workflows/ci.yml/badge.svg)](https://github.com/yefengliu1/dsh-theme-songgrid/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/dsh-theme-songgrid?style=flat-square&color=3A7284)](https://www.npmjs.com/package/dsh-theme-songgrid)
+[![CI](https://github.com/triassics/dsh-theme-songgrid/actions/workflows/ci.yml/badge.svg)](https://github.com/triassics/dsh-theme-songgrid/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/triassics/dsh-theme-songgrid?style=flat-square&color=3A7284)](https://github.com/triassics/dsh-theme-songgrid/releases)
 [![license](https://img.shields.io/badge/license-MIT-26221C?style=flat-square)](#license)
 [![dsh-plugin](https://img.shields.io/badge/dsh--plugin-community%20topic-9A6B50?style=flat-square)](https://github.com/topics/dsh-plugin)
-[![DSH](https://img.shields.io/badge/DSH-0.2.0--rc.2-7FB4C4?style=flat-square)](#compatibility)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2%20%C2%B7%200.4-7FB4C4?style=flat-square)](#compatibility)
 
 ---
 
@@ -97,9 +97,13 @@ Three layers; two of them are **orthogonal to colour** — future palette work n
 
 ## Install
 
+Download the latest `dsh-theme-songgrid-<version>.tgz` from [Releases](https://github.com/triassics/dsh-theme-songgrid/releases), then install it into the target DSH profile:
+
 ```bash
-dsh plugin --profile web add dsh-theme-songgrid
+dsh plugin --profile web add ./dsh-theme-songgrid-<version>.tgz
 ```
+
+> The upstream npm package `dsh-theme-songgrid` is still at 0.1.9 (DSH 0.2 line only). This maintenance fork publishes installable tarballs through GitHub Releases until npm package ownership is transferred.
 
 Then **refresh the page** and pick 「宋律 · 宣纸」/「宋律 · 夜墨」/ follow-system under **Settings → General → Theme**. The choice persists in the `song-grid-theme` settings namespace (the host plugin **entry id**).
 
@@ -124,7 +128,8 @@ Two more lessons about visibility:
 
 ## Compatibility
 
-- Requires **DSH ≥ 0.2.0-rc.2** (`@deepseek-ai/dsh`). Verified on **0.2.1-rc.3 (macOS desktop app, page served at `dsh-app://app`)** and **0.2.2-rc.1 (web)** — on 0.1.5-rc.2 install `dsh-theme-songgrid@0.1.0`
+- Requires **DSH ≥ 0.2.0-rc.2** (`@deepseek-ai/dsh`), including the **0.3 / 0.4 lines**: verified on **0.4.0-alpha.1 (web, isolated profile: install, settings-page selection, both variants, reload persistence and disable)** and **0.3.0-rc.1 (web, isolated profile)** plus **0.2.1-rc.3 (macOS desktop app, page served at `dsh-app://app`)** and **0.2.2-rc.1 (web)** — on 0.1.5-rc.2 install `dsh-theme-songgrid@0.1.0`
+- `engines.dsh` is `>=0.2.0-rc.2 <0.5.0-0`: 0.3/0.4 refuse to install any plugin whose declared DSH requirement it does not satisfy, and an `engines.dsh` range decides that check alone
 - Implemented purely by overriding host design tokens — **no host source is patched**, no raw values
 - Not affiliated with DeepSeek
 
@@ -132,6 +137,19 @@ Two more lessons about visibility:
 
 - `settingsScope` was removed: the theme preference scope is now `ctx.configForms.get("songgrid")` (the snapshot is still `{ status, value }`)
 - The built `lib/client.js` must register under the **package name** in `__ModuleLoader__.load({ id })` — rebuild the bundle after any rename, or the boot aborts with `duplicate factory registration`
+
+### Porting notes (0.2 → 0.3)
+
+- **Install gate.** 0.3 reads `engines.dsh` (or, without it, every `@deepseek-ai/dsh*` peer) and refuses the install when the range excludes the running runtime: `Plugin dsh-theme-songgrid@0.1.9 is incompatible with dsh 0.3.0-rc.1: requirements {...}`. Peers carrying only `^0.2.0-rc.2` are exactly that case. They now span `^0.2.0-rc.2 || ^0.3.0-0` and are marked `optional`, because the host supplies those packages at runtime — without `peerDependenciesMeta` pnpm reports five peer problems on every install.
+- **New alias layer.** 0.3 added ~90 `--dsw-alias-*` tokens for surfaces that previously reused existing ones: the Appearance cards, cards, hover cards, toasts, tooltips, JSON trees, file diffs, document previews, the "preview" badge and the menu material. Uncovered, they fall back to the host's static blues, violets and greens — visible as cold patches on rice paper. Both palettes now cover them, derived from the existing 宣纸/天青/朱砂/松绿 values; the pairs that carry text are asserted at ≥ 4.5:1 by `tests/contract.mjs`.
+- **Layout is unchanged.** `settings.general.item`, `ctx.theme.register/overrideTokens/setTheme`, `ctx.configForms.get`, `defineStore` and `__ModuleLoader__.load({ id, factory })` all survive 0.2 → 0.3 with the same shapes, and the host still styles the frame with `_frame` / `_sidebarCol` / `_centerCol` class suffixes — the background and typography layers needed no change.
+- `--dsw-specific-sidebar-nav-item-hover` no longer exists in 0.3. The override is kept (it is inert there) so 0.2 keeps its nav hover.
+
+### Porting notes (0.3 → 0.4)
+
+- **Widened install gate.** 0.4.0-alpha.1 still decides from `engines.dsh` alone; the old `<0.4.0-0` cap refused installation (`Plugin dsh-theme-songgrid@0.2.0 is incompatible with dsh 0.4.0-alpha.1 ...`). It is now `>=0.2.0-rc.2 <0.5.0-0`, and the `optional` peers also accept `^0.4.0-alpha.1`.
+- **Client APIs unchanged.** `ctx.configForms.get`, `ctx.theme.overrideTokens/getTheme/setTheme`, the `settings.general.item` slot and `defineStore` keep the same shapes on 0.4.0-alpha.1, so `lib/client.js` / `lib/index.js` need no code change; 0.4 adds no new real alias token beyond the set already covered for 0.3.
+- **UI smoke aligned with the actual layer.** It reads the `body::before` `background-image` (no longer `_frame`) and clicks 「宋律·夜墨 / 宋律·宣纸 / 浅色」 in the settings page. All 19 checks pass on 0.4.0-alpha.1.
 
 ## Development
 
@@ -145,6 +163,10 @@ assets/          landscape backgrounds (celadon for paper, ink-night for night)
 - **Icons**: `<span class="sg-icon sg-icon-check"></span>`, 46 glyphs in `ICON_CSS`; sizes via `.sm` / `.lg` / `.xl` or `--sg-icon-size`
 - **More editorial emphasis**: `--sg-accent-editorial` already exists in `SEMANTIC_CSS`; add selectors — the only rule is **never on an interactive control**, that slot belongs to the functional accent
 
+## Maintenance
+
+This repository is the community-maintained fork `triassics/dsh-theme-songgrid`, continuing the original project by `yefengliu1` for new DSH releases. The original repository is kept as the `upstream` git remote; installable packages are published on GitHub Releases.
+
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE). Original project by `yefengliu1`; fork maintenance by `triassics` and contributors.

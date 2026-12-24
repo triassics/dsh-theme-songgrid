@@ -1,0 +1,6 @@
+packages:
+  - .
+
+# 宿主运行时提供 peer（@deepseek-ai/dsh-client-*、react）：本地安装别拉副本，
+# 否则锁文件凭空长出宿主的包，还可能装出第二份 schemastery/store。
+autoInstallPeers: false

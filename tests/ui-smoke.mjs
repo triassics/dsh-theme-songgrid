@@ -1,18 +1,20 @@
 /**
- * 主题 UI 冒烟 —— 用 localStorage 驱动状态，断言「宋律开着 / 关着」两种渲染事实。
+ * 主题 UI 冒烟 —— 在真实 DSH 页面上点设置里的主题行，断言「宋律开着 / 关着」两种渲染事实。
  *
- * 为什么这么驱动：设置行是中文界面里的「宋律 · 宣纸 / 夜墨」按钮，按文案点会随语言变；
- * 而插件的选择契约是「本地记录优先」，所以直接写 `dsh-theme-songgrid.selection` 再刷新，
- * 既稳定又正好覆盖了三档取值。
+ * 为什么用界面点击而不是只写 localStorage：主题的明暗方案由官方偏好持久化，
+ * 只改 localStorage 时若官方偏好仍是上次的 dark/light，插件会尊重它而不切回另一档。
+ * 点「宋律·宣纸 / 夜墨」才会同时换方案；点「浅色」验证撤层后一点痕迹不留。
  *
- * 断言的都是今天真机踩出来的：
- *   · 夜墨/宣纸开着时：山水背景真的注入、侧栏真的半透明（不透明=看不见背景）；
+ * 断言的都是真机踩出来的：
+ *   · 夜墨/宣纸开着时：body::before 的山水背景真的注入、侧栏真的半透明（不透明=看不见背景）；
  *   · 注入的必须是**对应的**那张背景（深色槽曾险些写回历史遗留的 ink）；
+ *   · 刷新后选择和方案仍然保留；
  *   · 关掉时：一点痕迹都不留（背景 none、正文字体回宿主默认）—— 半应用态就是 bug。
  *
  * 用法：
  *   node tests/ui-smoke.mjs
  *   DSH_UI_URL=http://127.0.0.1:3080/?token=… SMOKE_SHOT=/tmp/theme.png node tests/ui-smoke.mjs
+ *   SMOKE_CHANNEL=chrome node tests/ui-smoke.mjs   # 用本机 Chrome 而不是 Playwright 自带 Chromium
  */
 import { createRequire } from "node:module";
 import { existsSync, readdirSync, readFileSync, mkdirSync } from "node:fs";
@@ -28,21 +30,34 @@ const SHOT = process.env.SMOKE_SHOT ?? "/tmp/dsh-theme-smoke.png";
 const CELADON = readFileSync(join(repo, "assets", "celadon.uri.txt"), "utf8").trim();
 const INK_NIGHT = readFileSync(join(repo, "assets", "ink-night.uri.txt"), "utf8").trim();
 
-
-/** 关掉挡路的浮层（首次运行的 Preview 公告、设置弹窗等）。
- *  CI 上是全新 profile → 「Preview Notice」必然出现，不处理会把所有点击卡死 30s。 */
+/** 关掉挡路的浮层（预览说明、登录提示、旧版 Preview Notice）。
+ *  新 profile 首次打开会先弹预览说明，点「继续」后又弹「开始使用」登录提示；
+ *  每次 reload 后登录提示也会回来，不处理会把点击卡死。 */
 async function dismissOverlays(page) {
-	for (let i = 0; i < 3; i += 1) {
-		const mask = await page.locator('[aria-hidden="true"][class*="_mask"]').count();
-		if (mask === 0) return;
-		const primary = page.locator('button[class*="_primary_"]').last();
-		if (await primary.count() > 0) {
-			await primary.click({ timeout: 3000 }).catch(() => {});
-			await page.waitForTimeout(200);
+	for (let i = 0; i < 8; i += 1) {
+		const closer = page.locator('[role="dialog"] button[aria-label="关闭"], [role="dialog"] button[aria-label="Close"]').first();
+		if (await closer.isVisible().catch(() => false)) {
+			await closer.click({ timeout: 3000 }).catch(() => {});
+			await page.waitForTimeout(250);
 			continue;
 		}
-		await page.keyboard.press("Escape").catch(() => {});
-		await page.waitForTimeout(200);
+		const proceed = page.getByRole("button", { name: /^(继续|Continue)$/ }).first();
+		if (await proceed.isVisible().catch(() => false)) {
+			await proceed.click({ timeout: 3000 }).catch(() => {});
+			await page.waitForTimeout(250);
+			continue;
+		}
+		// 0.2 / 0.3 的 Preview Notice：遮罩 + 主按钮。
+		const mask = page.locator('[aria-hidden="true"][class*="_mask"]');
+		if (await mask.count() > 0) {
+			const primary = page.locator('button[class*="_primary_"]').last();
+			if (await primary.count() > 0) {
+				await primary.click({ timeout: 3000 }).catch(() => {});
+				await page.waitForTimeout(250);
+				continue;
+			}
+		}
+		break;
 	}
 }
 
@@ -90,11 +105,12 @@ async function playwrightCandidates() {
 	return out;
 }
 
+const channel = process.env.SMOKE_CHANNEL;
 let browser;
 const launchErrors = [];
 for (const { pw, label } of await playwrightCandidates()) {
-	try { browser = await pw.chromium.launch(); break; } catch (error) {
-		launchErrors.push(`${label}: ${String(error.message).split("\n")[0]}`);
+	try { browser = await pw.chromium.launch(channel ? { channel } : {}); break; } catch (error) {
+		launchErrors.push(`${label}${channel ? ` (${channel})` : ""}: ${String(error.message).split("\n")[0]}`);
 	}
 }
 if (browser === undefined) {
@@ -102,65 +118,123 @@ if (browser === undefined) {
 	process.exit(1);
 }
 
-/** 写选择 → 刷新 → 读渲染事实。 */
-async function renderWith(page, selection) {
-	await page.evaluate((value) => {
-		if (value === null) localStorage.removeItem("dsh-theme-songgrid.selection");
-		else localStorage.setItem("dsh-theme-songgrid.selection", value);
-	}, selection);
-	await page.reload({ waitUntil: "domcontentloaded" });
-	await dismissOverlays(page);
-	await page.waitForTimeout(600); // 让主题层挂上 + 过渡落定
+async function waitForApp(page) {
+	await page.waitForSelector('button[aria-label="账号菜单"], button[aria-label="Account menu"]', { state: "visible", timeout: 30000 });
+}
+
+async function openSettings(page) {
+	const trigger = page.locator('button[aria-label="账号菜单"], button[aria-label="Account menu"]').first();
+	await trigger.waitFor({ state: "visible", timeout: 10000 });
+	await trigger.click();
+	const item = page.locator('[role="menuitem"]').filter({ hasText: /设置|Settings/ }).first();
+	await item.waitFor({ state: "visible", timeout: 5000 });
+	await item.click();
+	await page.waitForSelector('[role="dialog"]', { state: "visible", timeout: 5000 });
+	await page.waitForSelector('[role="radio"]', { state: "visible", timeout: 5000 });
+}
+
+async function closeSettings(page) {
+	await page.keyboard.press("Escape");
+	await page.waitForSelector('[role="dialog"]', { state: "hidden", timeout: 3000 }).catch(() => {});
+	await page.waitForTimeout(200);
+}
+
+/** 读渲染事实（背景挂在 body::before 伪元素上，不读 _frame 的 backgroundImage）。 */
+async function readFacts(page) {
 	return page.evaluate(() => {
 		const frame = document.querySelector('[class*="_frame"]');
 		const sidebar = document.querySelector('[class*="_sidebarCol"]');
+		const before = getComputedStyle(document.body, "::before");
 		const cs = sidebar === null ? null : getComputedStyle(sidebar);
 		return {
 			layer: document.documentElement.dataset.songgridTheme ?? null,
 			dark: document.body.hasAttribute("data-ds-dark-theme"),
+			beforeContent: before.content,
+			beforeBg: before.backgroundImage,
 			frameBg: frame === null ? null : getComputedStyle(frame).backgroundImage,
 			sidebarFill: cs === null ? null : cs.getPropertyValue("--dsw-specific-sidebar-fill").trim(),
 			markdownFont: getComputedStyle(document.body).getPropertyValue("--dsw-font-markdown-base-font-family").trim(),
+			selection: localStorage.getItem("dsh-theme-songgrid.selection"),
 		};
 	});
+}
+
+/** 点设置页主题行里的一个 radio，等状态落定后收起设置并返回渲染事实。 */
+async function choose(page, label, ready) {
+	await dismissOverlays(page);
+	await openSettings(page);
+	await page.locator('[role="radio"]').filter({ hasText: label }).first().click();
+	await page.waitForFunction(ready, null, { timeout: 8000 });
+	await closeSettings(page);
+	await page.waitForTimeout(400);
+	return readFacts(page);
+}
+
+async function reloadAndSettle(page, ready) {
+	await page.reload({ waitUntil: "domcontentloaded" });
+	await waitForApp(page);
+	await dismissOverlays(page);
+	await page.waitForFunction(ready, null, { timeout: 15000 }).catch(() => {});
+	await page.waitForTimeout(400);
+	return readFacts(page);
 }
 
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 try {
 	const res = await page.goto(URL_, { waitUntil: "domcontentloaded" });
 	check(`打开 GUI（HTTP ${res === null ? "?" : res.status()}）`, res !== null && res.status() < 400, URL_);
+	await waitForApp(page);
+	await dismissOverlays(page);
 
-	// 关键不变量：**背景必须与当前方案一致**（dark → ink-night / light → celadon），
-	// 而不是「选了宣纸就必须浅色」—— 明暗方案由官方偏好持久化决定（可能来自另一台机器），
-	// 插件只在「跟随系统」时才替它决定。所以两档取值都按当前方案来断言。
-	const cases = [
-		["夜墨（song-grid-yemo）", "song-grid-yemo"],
-		["宣纸（song-grid-xuanzhi）", "song-grid-xuanzhi"],
-	];
-	for (const [label, selection] of cases) {
-		section("1/2 " + label);
-		const r = await renderWith(page, selection);
-		check("开关挂上（html[data-songgrid-theme=on]）", r.layer === "on");
-		check("山水背景已注入", typeof r.frameBg === "string" && r.frameBg !== "none");
-		if (r.dark) {
-			check("深色方案 → 注入 ink-night（远山孤舟明月）",
-				typeof r.frameBg === "string" && r.frameBg.includes(INK_NIGHT.slice(0, 120)));
-			check(`深色 → 侧栏半透明 ≤0.65（fill=${r.sidebarFill}）`, alphaOf(r.sidebarFill) <= 0.65,
-				"深色填充 ≥0.7 在真机上读成「不透明侧栏」");
-		} else {
-			check("浅色方案 → 注入 celadon（青绿山水）",
-				typeof r.frameBg === "string" && r.frameBg.includes(CELADON.slice(0, 120)));
-			check(`浅色 → 侧栏半透明 ≤0.70（fill=${r.sidebarFill}）`, alphaOf(r.sidebarFill) <= 0.70);
-		}
-		// 回归守卫：镜像监听不得把用户记住的变体写回旧方案
-		// （实测过：写入 xuanzhi 刷新后被写成 yemo，界面停在深色 —— 本条就是抓它的）
-		const kept = await page.evaluate(() => localStorage.getItem("dsh-theme-songgrid.selection"));
-		check("刷新后本地记住的变体没被镜像写回", kept === selection, `localStorage=${kept}`);
-	}
+	// ---- 1. 宋律·夜墨（真点界面，切到深色方案） --------------------------------
+	section("1/2 宋律·夜墨");
+	let r = await choose(page, "宋律·夜墨", () =>
+		document.documentElement.dataset.songgridTheme === "on" && document.body.hasAttribute("data-ds-dark-theme"));
+	check("开关挂上（html[data-songgrid-theme=on]）", r.layer === "on", String(r.layer));
+	check("明暗方案切到深色", r.dark === true);
+	check("山水背景已注入 body::before", r.beforeContent !== "none" && typeof r.beforeBg === "string" && r.beforeBg !== "none");
+	check("深色方案 → 注入 ink-night（远山孤舟明月）",
+		typeof r.beforeBg === "string" && r.beforeBg.includes(INK_NIGHT.slice(0, 120)));
+	check(`深色 → 侧栏半透明 ≤0.65（fill=${r.sidebarFill}）`, alphaOf(r.sidebarFill) <= 0.65,
+		"深色填充 ≥0.7 在真机上读成「不透明侧栏」");
+	check("记住了夜墨", r.selection === "song-grid-yemo", String(r.selection));
+
+	r = await reloadAndSettle(page, () =>
+		document.documentElement.dataset.songgridTheme === "on" && document.body.hasAttribute("data-ds-dark-theme"));
+	check("刷新后夜墨仍生效（不被镜像/官方偏好抢回）",
+		r.layer === "on" && r.dark === true && r.selection === "song-grid-yemo" && r.beforeBg.includes(INK_NIGHT.slice(0, 120)),
+		JSON.stringify({ layer: r.layer, dark: r.dark, selection: r.selection }));
+
+	// ---- 2. 宋律·宣纸（切到浅色方案） -----------------------------------------
+	section("2/2 宋律·宣纸");
+	r = await choose(page, "宋律·宣纸", () =>
+		document.documentElement.dataset.songgridTheme === "on" && !document.body.hasAttribute("data-ds-dark-theme"));
+	check("开关仍挂着", r.layer === "on", String(r.layer));
+	check("明暗方案切到浅色", r.dark === false);
+	check("浅色方案 → 注入 celadon（青绿山水）",
+		r.beforeContent !== "none" && typeof r.beforeBg === "string" && r.beforeBg.includes(CELADON.slice(0, 120)));
+	check(`浅色 → 侧栏半透明 ≤0.70（fill=${r.sidebarFill}）`, alphaOf(r.sidebarFill) <= 0.70);
+	check("记住了宣纸", r.selection === "song-grid-xuanzhi", String(r.selection));
+	check("正文字体走宋体（--dsw-font-markdown-base-font-family）", r.markdownFont.includes("Noto Serif SC"), r.markdownFont.slice(0, 80));
+
+	r = await reloadAndSettle(page, () =>
+		document.documentElement.dataset.songgridTheme === "on" && !document.body.hasAttribute("data-ds-dark-theme"));
+	check("刷新后宣纸仍生效",
+		r.layer === "on" && r.dark === false && r.selection === "song-grid-xuanzhi" && r.beforeBg.includes(CELADON.slice(0, 120)),
+		JSON.stringify({ layer: r.layer, dark: r.dark, selection: r.selection }));
+
+	// ---- 3. 切回内置「浅色」：撤层后不留任何痕迹 -------------------------------
+	section("3 关掉宋律（点内置「浅色」）");
+	r = await choose(page, "浅色", () => document.documentElement.dataset.songgridTheme === undefined);
+	check("开关已撤（data-songgrid-theme 删除）", r.layer === null, String(r.layer));
+	check("背景层消失（body::before none）", r.beforeContent === "none" || r.beforeBg === "none", `${r.beforeContent} / ${String(r.beforeBg).slice(0, 40)}`);
+	check("正文字体回宿主默认", !r.markdownFont.includes("Noto Serif SC"), r.markdownFont.slice(0, 80));
+	check("本地选择回到 system 哨兵", r.selection === "system", String(r.selection));
 
 	section("4 截图存档");
+	await choose(page, "宋律·夜墨", () => document.documentElement.dataset.songgridTheme === "on");
+	await page.waitForTimeout(300);
 	mkdirSync(dirname(SHOT), { recursive: true });
-	await renderWith(page, "song-grid-yemo");
 	await page.screenshot({ path: SHOT });
 	console.log("  · " + SHOT);
 } finally {

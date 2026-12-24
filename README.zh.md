@@ -4,11 +4,11 @@
 
 **中文** ｜ [English](README.md)
 
-[![CI](https://github.com/yefengliu1/dsh-theme-songgrid/actions/workflows/ci.yml/badge.svg)](https://github.com/yefengliu1/dsh-theme-songgrid/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/dsh-theme-songgrid?style=flat-square&color=3A7284)](https://www.npmjs.com/package/dsh-theme-songgrid)
+[![CI](https://github.com/triassics/dsh-theme-songgrid/actions/workflows/ci.yml/badge.svg)](https://github.com/triassics/dsh-theme-songgrid/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/triassics/dsh-theme-songgrid?style=flat-square&color=3A7284)](https://github.com/triassics/dsh-theme-songgrid/releases)
 [![license](https://img.shields.io/badge/license-MIT-26221C?style=flat-square)](#license)
 [![dsh-plugin](https://img.shields.io/badge/dsh--plugin-community%20topic-9A6B50?style=flat-square)](https://github.com/topics/dsh-plugin)
-[![DSH](https://img.shields.io/badge/DSH-0.2.0--rc.2-7FB4C4?style=flat-square)](#兼容性)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2%20%C2%B7%200.4-7FB4C4?style=flat-square)](#兼容性)
 
 ---
 
@@ -97,9 +97,13 @@
 
 ## 安装
 
+从 [Releases](https://github.com/triassics/dsh-theme-songgrid/releases) 下载最新的 `dsh-theme-songgrid-<version>.tgz`，然后安装到目标 DSH profile：
+
 ```bash
-dsh plugin --profile web add dsh-theme-songgrid
+dsh plugin --profile web add ./dsh-theme-songgrid-<version>.tgz
 ```
+
+> 上游 npm 包 `dsh-theme-songgrid` 仍停在 0.1.9（只支持 DSH 0.2 线）。在 npm 包所有权转移前，本维护 fork 通过 GitHub Releases 发布可安装的 tgz。
 
 装好后**刷新页面**，进入 **设置 → 通用 → 主题**，选择「宋律 · 宣纸」「宋律 · 夜墨」或「跟随系统」。选择会持久化在 `song-grid-theme` settings namespace 里（= 宿主插件条目的 id）。
 
@@ -124,7 +128,8 @@ dsh plugin --profile web add dsh-theme-songgrid
 
 ## 兼容性
 
-- 需要 **DSH ≥ 0.2.0-rc.2**（`@deepseek-ai/dsh`）。已验证：**0.2.1-rc.3（macOS 桌面版，页面在 `dsh-app://app`）** 与 **0.2.2-rc.1（web）** —— 还在 0.1.5-rc.2 请装 `dsh-theme-songgrid@0.1.0`
+- 需要 **DSH ≥ 0.2.0-rc.2**（`@deepseek-ai/dsh`），含 **0.3 / 0.4 线**。已验证：**0.4.0-alpha.1（web，独立 profile 实测：安装、设置页选择、两档切换、刷新持久化与撤层）**、**0.3.0-rc.1（web，独立 profile 实测）**，以及 **0.2.1-rc.3（macOS 桌面版，页面在 `dsh-app://app`）** 与 **0.2.2-rc.1（web）** —— 还在 0.1.5-rc.2 请装 `dsh-theme-songgrid@0.1.0`
+- `engines.dsh` 写的是 `>=0.2.0-rc.2 <0.5.0-0`：0.3/0.4 会拒装「声明的 DSH 要求不满足」的插件，而 `engines.dsh` 一旦存在就单独作为判据
 - 通过宿主 design token 覆盖实现，**不改宿主源码**、不写裸值
 - 与 DeepSeek 官方无隶属关系（Not affiliated with DeepSeek）
 
@@ -132,6 +137,19 @@ dsh plugin --profile web add dsh-theme-songgrid
 
 - `settingsScope` 被移除：主题偏好的 scope 现在是 `ctx.configForms.get("songgrid")`（快照仍是 `{ status, value }`）
 - 构建产物 `lib/client.js` 必须按**包名**注册在 `__ModuleLoader__.load({ id })` 里 —— 任何改名后都要重建 bundle，否则启动会以 `duplicate factory registration` 中断
+
+### 移植笔记（0.2 → 0.3）
+
+- **安装闸。** 0.3 读 `engines.dsh`（没有就逐个检查 `@deepseek-ai/dsh*` peer），范围盖不住当前运行时就直接拒装：`Plugin dsh-theme-songgrid@0.1.9 is incompatible with dsh 0.3.0-rc.1: requirements {...}`。peer 只写 `^0.2.0-rc.2` 正好命中这一条。现在改成 `^0.2.0-rc.2 || ^0.3.0-0` 并全部标 `optional` —— 这些包由宿主运行时提供，不加 `peerDependenciesMeta` 的话 pnpm 每次安装都报五个 peer 问题。
+- **新别名层。** 0.3 给一批原本复用旧 token 的表面补了约 90 个 `--dsw-alias-*`：外观选择格、卡片、悬停卡、toast、tooltip、JSON 树、文件 diff、文档预览、「预览版」徽标、菜单材质。不覆盖就会整块掉回宿主的蓝/紫/绿静态色，在宣纸底上就是冷色补丁。两档现在都覆盖，取值全部由已有的宣纸/天青/朱砂/松绿派生；带文字的组合由 `tests/contract.mjs` 断言 ≥ 4.5:1。
+- **结构没变。** `settings.general.item`、`ctx.theme.register/overrideTokens/setTheme`、`ctx.configForms.get`、`defineStore`、`__ModuleLoader__.load({ id, factory })` 在 0.2 → 0.3 之间形状一致，宿主仍用 `_frame` / `_sidebarCol` / `_centerCol` 这些类名后缀，所以背景层与排版层一行没改。
+- `--dsw-specific-sidebar-nav-item-hover` 在 0.3 已被删除。这条覆盖保留（在 0.3 上是惰性值），让 0.2 的导航悬停还正常。
+
+### 移植笔记（0.3 → 0.4）
+
+- **安装闸放宽。** 0.4.0-alpha.1 仍只认 `engines.dsh`；旧上界 `<0.4.0-0` 会被直接拒装（`Plugin dsh-theme-songgrid@0.2.0 is incompatible with dsh 0.4.0-alpha.1 ...`）。现改为 `>=0.2.0-rc.2 <0.5.0-0`，`optional` peer 同步加上 `^0.4.0-alpha.1`。
+- **客户端接口没变。** `ctx.configForms.get`、`ctx.theme.overrideTokens/getTheme/setTheme`、`settings.general.item` 槽与 `defineStore` 在 0.4.0-alpha.1 上形状一致，`lib/client.js` / `lib/index.js` 无需改代码；0.3 已覆盖的别名 token 在 0.4 里没有新增项。
+- **UI 冒烟对齐实际实现。** 断言改读 `body::before` 的 `background-image`（不再读 `_frame`），并在设置页真实点击「宋律·夜墨 / 宋律·宣纸 / 浅色」。0.4.0-alpha.1 上 19 项全部通过。
 
 ## 开发
 
@@ -146,6 +164,10 @@ assets/           青绿山水背景（celadon 宣纸 / ink-night 夜墨）
 - **用图标**：`<span class="sg-icon sg-icon-check"></span>`，46 个字形见 `ICON_CSS`；尺寸用 `.sm` / `.lg` / `.xl` 或 `--sg-icon-size`
 - **扩编辑性强调**：`SEMANTIC_CSS` 里已有 `--sg-accent-editorial`，加落点即可 —— 唯一要求是**不要落到交互控件上**，那是功能色的位
 
+## 维护说明
+
+本仓库是社区维护 fork `triassics/dsh-theme-songgrid`，承接原作者 `yefengliu1` 的项目并适配新版 DSH。原仓库保留为 git 的 `upstream` 远端；可安装包通过 GitHub Releases 发布。
+
 ## License
 
-MIT
+MIT —— 见 [LICENSE](LICENSE)。原项目作者 `yefengliu1`，fork 由 `triassics` 及贡献者维护。

@@ -1,4 +1,5 @@
 # 发布到 npmjs —— Trusted Publishing（OIDC），不使用任何 npm token。
+# 仅上游仓库 yefengliu1/dsh-theme-songgrid 有 npm 发布权限；本维护 fork 只走 GitHub Releases。
 #
 # 为什么走这条路：
 #   · npm 2026 起停用「可绕过 2FA」的 token，本地 `npm publish` 会一律要 OTP；
@@ -36,6 +37,7 @@ permissions:
 
 jobs:
   publish:
+    if: github.repository == 'yefengliu1/dsh-theme-songgrid'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
