@@ -8,7 +8,7 @@
 [![release](https://img.shields.io/github/v/release/triassics/dsh-theme-songgrid?style=flat-square&color=3A7284)](https://github.com/triassics/dsh-theme-songgrid/releases)
 [![license](https://img.shields.io/badge/license-MIT-26221C?style=flat-square)](#license)
 [![dsh-plugin](https://img.shields.io/badge/dsh--plugin-community%20topic-9A6B50?style=flat-square)](https://github.com/topics/dsh-plugin)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2%20%C2%B7%200.4-7FB4C4?style=flat-square)](#兼容性)
+[![DSH](https://img.shields.io/badge/DSH-any%20version-7FB4C4?style=flat-square)](#兼容性)
 
 ---
 
@@ -128,8 +128,8 @@ dsh plugin --profile web add ./dsh-theme-songgrid-<version>.tgz
 
 ## 兼容性
 
-- 需要 **DSH ≥ 0.2.0-rc.2**（`@deepseek-ai/dsh`），含 **0.3 / 0.4 线**。已验证：**0.4.0-alpha.1（web，独立 profile 实测：安装、设置页选择、两档切换、刷新持久化与撤层）**、**0.3.0-rc.1（web，独立 profile 实测）**，以及 **0.2.1-rc.3（macOS 桌面版，页面在 `dsh-app://app`）** 与 **0.2.2-rc.1（web）** —— 还在 0.1.5-rc.2 请装 `dsh-theme-songgrid@0.1.0`
-- `engines.dsh` 写的是 `>=0.2.0-rc.2 <0.5.0-0`：0.3/0.4 会拒装「声明的 DSH 要求不满足」的插件，而 `engines.dsh` 一旦存在就单独作为判据
+- **不设 DSH 版本闸**：不声明 `engines.dsh`，也不声明 `@deepseek-ai/dsh*` peer 范围；DSH 不会按版本拒装或禁用本插件，兼容性由实测与契约测试保证
+- 最新实测：**0.4.0-rc.1**（npm `next`）、**0.4.0-alpha.3**（`alpha`）与 **0.3.0-rc.5**（`latest`）—— 独立 web profile、真 Chrome，两档切换、刷新持久化、键盘切换、氛围光与撤层 **23/23** 通过；打包后经对应版本 DSH 的 `plugin add` 安装成功。此前还验证过 0.4.0-alpha.1、0.3.0-rc.1、0.2.1-rc.3（macOS 桌面版，页面在 `dsh-app://app`）与 0.2.2-rc.1（web）；更早版本未重测
 - 通过宿主 design token 覆盖实现，**不改宿主源码**、不写裸值
 - 与 DeepSeek 官方无隶属关系（Not affiliated with DeepSeek）
 
@@ -140,19 +140,19 @@ dsh plugin --profile web add ./dsh-theme-songgrid-<version>.tgz
 
 ### 移植笔记（0.2 → 0.3）
 
-- **安装闸。** 0.3 读 `engines.dsh`（没有就逐个检查 `@deepseek-ai/dsh*` peer），范围盖不住当前运行时就直接拒装：`Plugin dsh-theme-songgrid@0.1.9 is incompatible with dsh 0.3.0-rc.1: requirements {...}`。peer 只写 `^0.2.0-rc.2` 正好命中这一条。现在改成 `^0.2.0-rc.2 || ^0.3.0-0` 并全部标 `optional` —— 这些包由宿主运行时提供，不加 `peerDependenciesMeta` 的话 pnpm 每次安装都报五个 peer 问题。
+- **不设安装闸。** 0.3 读 `engines.dsh`（没有就逐个检查 `@deepseek-ai/dsh*` peer），范围盖不住当前运行时就直接拒装；本插件两处都不声明，因此不会被版本闸拦住，实际兼容性由测试矩阵保证。
 - **新别名层。** 0.3 给一批原本复用旧 token 的表面补了约 90 个 `--dsw-alias-*`：外观选择格、卡片、悬停卡、toast、tooltip、JSON 树、文件 diff、文档预览、「预览版」徽标、菜单材质。不覆盖就会整块掉回宿主的蓝/紫/绿静态色，在宣纸底上就是冷色补丁。两档现在都覆盖，取值全部由已有的宣纸/天青/朱砂/松绿派生；带文字的组合由 `tests/contract.mjs` 断言 ≥ 4.5:1。
 - **结构没变。** `settings.general.item`、`ctx.theme.register/overrideTokens/setTheme`、`ctx.configForms.get`、`defineStore`、`__ModuleLoader__.load({ id, factory })` 在 0.2 → 0.3 之间形状一致，宿主仍用 `_frame` / `_sidebarCol` / `_centerCol` 这些类名后缀，所以背景层与排版层一行没改。
 - `--dsw-specific-sidebar-nav-item-hover` 在 0.3 已被删除。这条覆盖保留（在 0.3 上是惰性值），让 0.2 的导航悬停还正常。
 
 ### 移植笔记（0.3 → 0.4）
 
-- **安装闸放宽。** 0.4.0-alpha.1 仍只认 `engines.dsh`；旧上界 `<0.4.0-0` 会被直接拒装（`Plugin dsh-theme-songgrid@0.2.0 is incompatible with dsh 0.4.0-alpha.1 ...`）。现改为 `>=0.2.0-rc.2 <0.5.0-0`，`optional` peer 同步加上 `^0.4.0-alpha.1`。
-- **客户端接口没变。** `ctx.configForms.get`、`ctx.theme.overrideTokens/getTheme/setTheme`、`settings.general.item` 槽与 `defineStore` 在 0.4.0-alpha.1 上形状一致，主题运行时无需改动；0.4 还需要补的是调色板覆盖面，见下条。
+- **不设安装闸（含 0.4 及后续版本）。** 0.4 仍从 `engines.dsh` 判定安装；本插件已移除 `engines.dsh` 和 DSH peer 范围，不限制 DSH 版本。
+- **客户端接口没变。** `ctx.configForms.get`、`ctx.theme.overrideTokens/getTheme/setTheme`、`settings.general.item` 槽与 `defineStore` 在 0.4.0-rc.1 / 0.4.0-alpha.3 上形状一致，主题运行时无需改动；0.4 还需要补的是调色板覆盖面，见下条。
 - **0.4 别名补齐。** DSH 0.4 主题 CSS 声明了 163 个 `--dsw-alias-*` / `--dsw-specific-*` token，此前仍有 9 个别名表面未显式覆盖。现在全部由既有宣纸/夜墨调色板派生（`brand-primary-new…` → 天青，settings-card → layer-2 / border-l4，turn-trigger → code-block / hover，tooltip-key → tooltip-bg 混白 18%），并由 `tests/contract.mjs` 锁住。
 - **双语主题行。** 设置行注册 `dsh-theme-songgrid` locale 字典（`zh` / `en`）并走宿主注入的 `t`；英文界面显示 `Theme / Light / Dark / System / Songgrid · Xuanzhi / Songgrid · Yemo`，其他语言回退英文，中文文案保持原样。
 - **轻量体验打磨。** 插件页导航与详情面板加纸面/墨面薄罩（宣纸下灰字对比度实测由约 2.8:1 提升到约 4.8:1）；主题选择行固定两列铺满，820px 窄窗不再截断；radiogroup 支持方向键/Home/End 且装饰色块对读屏隐藏；新增只动画 `opacity` 的 `body::after` 月光/晨光呼吸（7.5 秒一次往返，透明度 0.18↔1；无新增图片、脚本、依赖或 DOM），`prefers-reduced-motion` 下自动静止。
-- **UI 冒烟对齐实际实现。** 断言改读 `body::before` 的 `background-image`（不再读 `_frame`），并在设置页真实点击「宋律·夜墨 / 宋律·宣纸 / 浅色」，同时覆盖氛围光、键盘方向键切换与撤层无残留。0.4.0-alpha.1 上 23 项全部通过。
+- **UI 冒烟对齐实际实现。** 断言改读 `body::before` 的 `background-image`（不再读 `_frame`），并在设置页真实点击「宋律·夜墨 / 宋律·宣纸 / 浅色」，同时覆盖氛围光、键盘方向键切换与撤层无残留。0.4.0-rc.1、0.4.0-alpha.3、0.3.0-rc.5 上各 23 项全部通过。
 
 ## 开发
 

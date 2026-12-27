@@ -54,31 +54,12 @@
     "@deepseek-ai/schemastery": "^3.20.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-client-store": "^0.2.0-rc.2 || ^0.3.0-0 || ^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-settings": "^0.2.0-rc.2 || ^0.3.0-0 || ^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-slots": "^0.2.0-rc.2 || ^0.3.0-0 || ^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-theme": "^0.2.0-rc.2 || ^0.3.0-0 || ^0.4.0-alpha.1",
     "react": "^18.2.0 || ^19.0.0"
   },
   "peerDependenciesMeta": {
-    "@deepseek-ai/dsh-client-store": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-client-ui-settings": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-client-ui-slots": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-client-ui-theme": {
-      "optional": true
-    },
     "react": {
       "optional": true
     }
-  },
-  "engines": {
-    "dsh": ">=0.2.0-rc.2 <0.5.0-0"
   },
   "scripts": {
     "build:assets": "node generate-landscapes.mjs && node generate-moonlit-night.mjs && node replace-uris.mjs",

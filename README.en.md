@@ -8,7 +8,7 @@
 [![release](https://img.shields.io/github/v/release/triassics/dsh-theme-songgrid?style=flat-square&color=3A7284)](https://github.com/triassics/dsh-theme-songgrid/releases)
 [![license](https://img.shields.io/badge/license-MIT-26221C?style=flat-square)](#license)
 [![dsh-plugin](https://img.shields.io/badge/dsh--plugin-community%20topic-9A6B50?style=flat-square)](https://github.com/topics/dsh-plugin)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2%20%C2%B7%200.4-7FB4C4?style=flat-square)](#compatibility)
+[![DSH](https://img.shields.io/badge/DSH-any%20version-7FB4C4?style=flat-square)](#compatibility)
 
 ---
 
@@ -128,8 +128,8 @@ Two more lessons about visibility:
 
 ## Compatibility
 
-- Requires **DSH ≥ 0.2.0-rc.2** (`@deepseek-ai/dsh`), including the **0.3 / 0.4 lines**: verified on **0.4.0-alpha.1 (web, isolated profile: install, settings-page selection, both variants, reload persistence and disable)** and **0.3.0-rc.1 (web, isolated profile)** plus **0.2.1-rc.3 (macOS desktop app, page served at `dsh-app://app`)** and **0.2.2-rc.1 (web)** — on 0.1.5-rc.2 install `dsh-theme-songgrid@0.1.0`
-- `engines.dsh` is `>=0.2.0-rc.2 <0.5.0-0`: 0.3/0.4 refuse to install any plugin whose declared DSH requirement it does not satisfy, and an `engines.dsh` range decides that check alone
+- **No DSH version gate**: no `engines.dsh` and no `@deepseek-ai/dsh*` peer ranges are declared, so DSH does not refuse or disable the plugin by version; compatibility is enforced by the test suite
+- Latest verification: **0.4.0-rc.1** (npm `next`), **0.4.0-alpha.3** (`alpha`) and **0.3.0-rc.5** (`latest`) on isolated web profiles with real Chrome — both variants, reload persistence, keyboard navigation, ambient glow and clean disable pass **23/23**; packed tarballs install successfully through `plugin add` on the corresponding DSH versions. Earlier verified: 0.4.0-alpha.1, 0.3.0-rc.1, 0.2.1-rc.3 (macOS desktop app, page served at `dsh-app://app`) and 0.2.2-rc.1 (web); older releases were not retested
 - Implemented purely by overriding host design tokens — **no host source is patched**, no raw values
 - Not affiliated with DeepSeek
 
@@ -140,19 +140,19 @@ Two more lessons about visibility:
 
 ### Porting notes (0.2 → 0.3)
 
-- **Install gate.** 0.3 reads `engines.dsh` (or, without it, every `@deepseek-ai/dsh*` peer) and refuses the install when the range excludes the running runtime: `Plugin dsh-theme-songgrid@0.1.9 is incompatible with dsh 0.3.0-rc.1: requirements {...}`. Peers carrying only `^0.2.0-rc.2` are exactly that case. They now span `^0.2.0-rc.2 || ^0.3.0-0` and are marked `optional`, because the host supplies those packages at runtime — without `peerDependenciesMeta` pnpm reports five peer problems on every install.
+- **No install gate.** 0.3 reads `engines.dsh` (or, without it, every `@deepseek-ai/dsh*` peer) and refuses the install when the range excludes the running runtime. This plugin declares neither, so version checks do not reject it; actual compatibility is covered by the test matrix.
 - **New alias layer.** 0.3 added ~90 `--dsw-alias-*` tokens for surfaces that previously reused existing ones: the Appearance cards, cards, hover cards, toasts, tooltips, JSON trees, file diffs, document previews, the "preview" badge and the menu material. Uncovered, they fall back to the host's static blues, violets and greens — visible as cold patches on rice paper. Both palettes now cover them, derived from the existing 宣纸/天青/朱砂/松绿 values; the pairs that carry text are asserted at ≥ 4.5:1 by `tests/contract.mjs`.
 - **Layout is unchanged.** `settings.general.item`, `ctx.theme.register/overrideTokens/setTheme`, `ctx.configForms.get`, `defineStore` and `__ModuleLoader__.load({ id, factory })` all survive 0.2 → 0.3 with the same shapes, and the host still styles the frame with `_frame` / `_sidebarCol` / `_centerCol` class suffixes — the background and typography layers needed no change.
 - `--dsw-specific-sidebar-nav-item-hover` no longer exists in 0.3. The override is kept (it is inert there) so 0.2 keeps its nav hover.
 
 ### Porting notes (0.3 → 0.4)
 
-- **Widened install gate.** 0.4.0-alpha.1 still decides from `engines.dsh` alone; the old `<0.4.0-0` cap refused installation (`Plugin dsh-theme-songgrid@0.2.0 is incompatible with dsh 0.4.0-alpha.1 ...`). It is now `>=0.2.0-rc.2 <0.5.0-0`, and the `optional` peers also accept `^0.4.0-alpha.1`.
-- **Client APIs unchanged.** `ctx.configForms.get`, `ctx.theme.overrideTokens/getTheme/setTheme`, the `settings.general.item` slot and `defineStore` keep the same shapes on 0.4.0-alpha.1, so the theme runtime needed no change; what 0.4 still needed was full palette coverage, below.
+- **No install gate (including 0.4 and later).** 0.4 still decides installation from `engines.dsh`; this plugin has removed `engines.dsh` and DSH peer ranges, so it declares no DSH version limit.
+- **Client APIs unchanged.** `ctx.configForms.get`, `ctx.theme.overrideTokens/getTheme/setTheme`, the `settings.general.item` slot and `defineStore` keep the same shapes on 0.4.0-rc.1 / 0.4.0-alpha.3, so the theme runtime needed no change; what 0.4 still needed was full palette coverage, below.
 - **0.4 alias coverage completed.** DSH 0.4's theme CSS declares 163 `--dsw-alias-*` / `--dsw-specific-*` tokens; 9 alias surfaces were still uncovered. They now derive from the existing palettes (`brand-primary-new…` → celadon, settings-card → layer-2 / border-l4, turn-trigger → code-block / hover, tooltip-key → tooltip-bg mixed with 18% white) and are locked by `tests/contract.mjs`.
 - **Bilingual theme row.** The settings row registers a `dsh-theme-songgrid` locale dictionary (`zh` / `en`) and uses the host-injected `t` seat, so English UI shows `Theme / Light / Dark / System / Songgrid · Xuanzhi / Songgrid · Yemo`; other locales fall back to English. Chinese copy is unchanged.
 - **Lightweight polish.** Paper/ink veils on the Plugins page navigation and detail panes lift muted-text contrast on Xuanzhi from about 2.8:1 to about 4.8:1; the theme variant grid is now exactly two columns and no longer truncates at an 820px window; the radiogroup supports arrow keys / Home / End with decorative swatches hidden from screen readers; a `body::after` moonlight/morning-glow breathing effect animates only `opacity` (a 7.5s round trip, 0.18↔1; no new images, scripts, dependencies or DOM) and stops under `prefers-reduced-motion`.
-- **UI smoke aligned with the actual layer.** It reads the `body::before` `background-image` (no longer `_frame`), clicks 「宋律·夜墨 / 宋律·宣纸 / 浅色」 in the settings page, and also covers the ambient layer, keyboard arrow switching and clean removal. All 23 checks pass on 0.4.0-alpha.1.
+- **UI smoke aligned with the actual layer.** It reads the `body::before` `background-image` (no longer `_frame`), clicks 「宋律·夜墨 / 宋律·宣纸 / 浅色」 in the settings page, and also covers the ambient layer, keyboard arrow switching and clean removal. All 23 checks pass each on 0.4.0-rc.1, 0.4.0-alpha.3 and 0.3.0-rc.5.
 
 ## Development
 

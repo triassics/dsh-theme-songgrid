@@ -153,40 +153,17 @@ section("5 构建资产齐全（背景 data URI 与生成器一致）");
 		!existsSync(join(repo, "assets/ink.uri.txt")) && !existsSync(join(repo, "assets/ink.svg")));
 }
 
-// ---- 6. DSH 0.3 / 0.4 ---------------------------------------------------
-section("6 DSH 0.3 / 0.4（安装闸 + 别名层）");
+// ---- 6. 不设 DSH 版本闸 + 0.3 / 0.4 别名层 --------------------------------
+section("6 不设 DSH 版本闸 + 0.3 / 0.4 别名层");
 {
 	const PKG = JSON.parse(readFileSync(join(repo, "package.json"), "utf8"));
 
-	// 0.3 的安装闸：条目里有 engines.dsh 就只看它，否则逐个检查 `@deepseek-ai/dsh*` peer。
-	// 0.2 时代只写 `^0.2.0-rc.2` 的写法会被整条拒掉（实测 0.3.0-rc.1 CLI）：
-	//   "Plugin dsh-theme-songgrid@0.1.9 is incompatible with dsh 0.3.0-rc.1: requirements {...}"
-	const covers = (range, version) => {
-		// 只认本仓库实际在用的 `>=lo <hi`。形态一变就抛错，不能让检查静默变成"永远为真"。
-		const m = /^>=\s*([0-9][0-9A-Za-z.-]*)\s+<\s*([0-9][0-9A-Za-z.-]*)$/.exec(range ?? "");
-		if (m === null) throw new Error(`engines.dsh 不再是 ">=lo <hi"：${JSON.stringify(range)}；先扩展本检查再改声明`);
-		const core = (v) => v.split("-")[0].split(".").map(Number);
-		const atLeast = (a, b) => { const [x, y] = [core(a), core(b)]; for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] > y[i]; return true; };
-		const below = (a, b) => { const [x, y] = [core(a), core(b)]; for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
-		// 上下界落在不同的 core 上，所以这里不必区分 prerelease
-		return atLeast(version, m[1]) && below(version, m[2]);
-	};
-
-	const dshRange = PKG.engines?.dsh;
-	check("package.json 有 engines.dsh（0.3 安装闸的第一判据）", typeof dshRange === "string", String(dshRange));
-	check("engines.dsh 放进 0.3.0-rc.1 与 0.3.0", covers(dshRange, "0.3.0-rc.1") && covers(dshRange, "0.3.0"), String(dshRange));
-	// 0.4.0-alpha.1 仍由 engines.dsh 单独判定。旧上界 `<0.4.0-0` 会直接拒装：
-	//   Plugin dsh-theme-songgrid@0.2.0 is incompatible with dsh 0.4.0-alpha.1: requirements {...}
-	check("engines.dsh 放进 0.4.0-alpha.1 与 0.4.0", covers(dshRange, "0.4.0-alpha.1") && covers(dshRange, "0.4.0"), String(dshRange));
-	check("engines.dsh 上界停在 0.5.0-0（不把未验证的 0.5 算进来）", !covers(dshRange, "0.5.0"), String(dshRange));
-	check("engines.dsh 仍然覆盖 0.2.0-rc.2", covers(dshRange, "0.2.0-rc.2"), String(dshRange));
-
+	// DSH 的安装闸：有 engines.dsh 就只看它；没有时逐个检查 @deepseek-ai/dsh* peer。
+	// 两处都不声明，DSH 才不会按版本拒装；实际兼容性由各版本实测和下面的 token 断言保证。
 	const dshPeers = Object.entries(PKG.peerDependencies ?? {})
 		.filter(([name]) => name === "@deepseek-ai/dsh" || name.startsWith("@deepseek-ai/dsh-"));
-	check("有 dsh peer 声明（engines.dsh 之外的判据）", dshPeers.length > 0);
-	check("每个 dsh peer 都放宽到 0.3 与 0.4", dshPeers.every(([, range]) => range.includes("0.3") && range.includes("0.4")), JSON.stringify(dshPeers));
-	check("dsh peer 全标 optional（宿主运行时提供；否则 pnpm 每次装都报 peer 问题）",
-		dshPeers.every(([name]) => PKG.peerDependenciesMeta?.[name]?.optional === true));
+	check("未声明 engines.dsh（不按宿主版本拒装）", PKG.engines?.dsh === undefined, String(PKG.engines?.dsh));
+	check("peerDependencies 不含 @deepseek-ai/dsh* 版本范围（不留下第二道版本闸）", dshPeers.length === 0, JSON.stringify(dshPeers));
 
 	// 0.3 把外观选择、卡片、悬停卡、toast、JSON 树、diff、链接都接到了新的 alias 上。
 	// 不覆盖 → 这些表面整块掉回宿主的蓝/紫静态色，在宣纸底上就是一块块冷色补丁。
